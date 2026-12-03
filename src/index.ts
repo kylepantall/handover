@@ -11,6 +11,7 @@ import { paths } from './paths.ts';
 import { installService, serviceState, uninstallService } from './service.ts';
 import { isRelayUrl, runAgents, runAuto, runHost, runJoin, runSetup, type AgentOptions } from './setup.ts';
 import { runListen, runTest } from './test.ts';
+import { runMcpSetup } from './mcpsetup.ts';
 import { AGENT_KINDS, TUNNELS, type AgentKind, type Tunnel } from './types.ts';
 import { runUpdate } from './update.ts';
 import { updateNotice } from './updatecheck.ts';
@@ -66,6 +67,11 @@ Usage: handover <command>
                                 SessionStart hook (claude-unlink: the same)
   mcp [--as claude|codex]       MCP server over stdio; Claude Code and Codex start this. --as: claim tasks
                                 as claude@MACHINE / codex@MACHINE, so --to codex reaches it
+  mcp setup [--url https://...] [--agent NAME] [--off] [--no-open]
+                                Host: let claude.ai connect (a custom connector that signs in once with
+                                OAuth; Claude Code on the web and in a terminal get it from your account).
+                                Uses Tailscale Funnel when installed, else --url (your HTTPS address).
+                                Claims as claude@cloud by default. --off turns it off and signs Claude out
   hook                          Claude Code SessionStart hook
 
 Config: ~/.config/handover/config.json, %APPDATA%\\handover on Windows (HANDOVER_HOME overrides).
@@ -80,7 +86,7 @@ const OPTIONS: Record<string, ParseArgsConfig['options']> = {
   wait: { objective: s, context: s, 'context-file': s, id: s, to: s, priority: s, out: s, timeout: s, json: b, 'keyhop-session': b },
   worker: { exec: s, with: s, 'full-access': b, agent: s, lease: s, interval: s, once: b },
   auto: { 'full-access': b },
-  mcp: { as: s },
+  mcp: { as: s, url: s, agent: s, off: b, 'no-open': b },
   list: { status: s, for: s },
   clear: { all: b, yes: b },
   devices: { json: b },
@@ -234,6 +240,9 @@ async function main(argv: string[]): Promise<number | null> {
       return devices(p, { json: o.json === true, forget: name });
     }
     case 'mcp':
+      if (positionals[0] === 'setup' && positionals.length === 1)
+        return runMcpSetup(p, { url: str('url'), agent: str('agent'), off: o.off === true, open: o['no-open'] ? false : undefined });
+      if (positionals.length) throw new Error('Usage: handover mcp [--as claude|codex] | handover mcp setup [--url URL] [--agent NAME] [--off]');
       await mcp(p, { as: o.as == null ? undefined : parseAgentKind(String(o.as), '--as') });
       return null;
     case 'hook':

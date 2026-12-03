@@ -1,3 +1,4 @@
+import { connectorAnswers } from './mcpsetup.ts';
 import { existsSync } from 'node:fs';
 import { ADAPTERS, autoKinds, autoSummary, fullAccessFor } from './agents.ts';
 import { hookInstalled } from './claude.ts';
@@ -82,6 +83,13 @@ export async function runChecks(p: Paths, { offline = false } = {}): Promise<Che
     else add('service', 'info', 'no service manager here; run handover serve yourself');
     if (config.relay?.tunnel && !Bun.which(config.relay.tunnel))
       add('tunnel', 'fail', `${config.relay.tunnel} not installed`, config.relay.tunnel === 'tailscale' ? 'brew install tailscale' : 'brew install cloudflared');
+    const connector = config.relay?.connector;
+    if (connector) {
+      const mcpUrl = `${connector.url}/mcp`;
+      if (offline) add('claude.ai', 'info', `connector at ${mcpUrl}`);
+      else if (await connectorAnswers(connector.url)) add('claude.ai', 'ok', `connector answers at ${mcpUrl}`);
+      else add('claude.ai', 'fail', `connector not reachable at ${mcpUrl}`, 'handover service restart, then handover service log');
+    }
   }
 
   for (const kind of AGENT_KINDS) {

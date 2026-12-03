@@ -7,6 +7,7 @@ import { Store, HandoverError, summarize, type ErrorCode } from './store.ts';
 import { localApi } from './client.ts';
 import { DashboardSessions, serveDashboard } from './dashboard.ts';
 import { buildMcpServer } from './tools.ts';
+import type { Connector } from './connector.ts';
 import type { TaskKind, TaskStatus, Tunnel, WorkerUpdate } from './types.ts';
 
 const MAX_BODY = 25 * 1024 * 1024;
@@ -18,6 +19,22 @@ const digest = (s: string) => createHash('sha256').update(s).digest();
 function send(res: ServerResponse, code: number, body: unknown): void {
   res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
   res.end(JSON.stringify(body));
+}
+
+function readText(req: IncomingMessage, limit = 64 * 1024): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new HandoverError('too_large', 'body too large'));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
 }
 
 function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<string, any>> {
@@ -50,9 +67,11 @@ export interface ServerOptions {
   token: string;
   store?: Store;
   sweepMs?: number;
+  /** Lets Claude sign in to /mcp with OAuth (handover mcp setup). */
+  connector?: Connector;
 }
 
-export function startServer({ port = 7777, host = '0.0.0.0', token, store = new Store(), sweepMs = 5_000 }: ServerOptions) {
+export function startServer({ port = 7777, host = '0.0.0.0', token, store = new Store(), sweepMs = 5_000, connector }: ServerOptions) {
   if (!token) throw new Error('a token is required');
   const expected = digest(token);
   const api = localApi(store);
@@ -100,11 +119,12 @@ export function startServer({ port = 7777, host = '0.0.0.0', token, store = new 
     publish();
   }
 
-  async function handleMcp(req: IncomingMessage, res: ServerResponse, url: URL) {
+  async function handleMcp(req: IncomingMessage, res: ServerResponse, url: URL, signedIn?: string) {
     if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
     const body = await readJson(req);
-    // Agent identity for targeting/leases: ?agent=<name> or X-Handover-Agent header.
-    const named = url.searchParams.get('agent') ?? req.headers['x-handover-agent'];
+    // Agent identity for targeting/leases: ?agent=<name> or X-Handover-Agent header;
+    // a Claude connector claims as its configured address.
+    const named = signedIn ?? url.searchParams.get('agent') ?? req.headers['x-handover-agent'];
     const agent = named ?? 'mcp-client';
     // A client that says who it is can be sent tasks, like any paired machine.
     if (named) {
@@ -130,6 +150,7 @@ export function startServer({ port = 7777, host = '0.0.0.0', token, store = new 
     const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
 
     if (url.pathname === '/health') return send(res, 200, { ok: true });
+    if (connector && (await connector.handle(req, res, url, () => readText(req)))) return;
     if (url.pathname === '/' && req.method === 'GET') {
       res.writeHead(302, { location: '/dashboard', 'cache-control': 'no-store' });
       return res.end();
@@ -178,6 +199,15 @@ export function startServer({ port = 7777, host = '0.0.0.0', token, store = new 
         }
       }
       return send(res, 404, { error: 'not found' });
+    }
+    if (parts[0] === 'mcp' && parts.length === 1 && connector) {
+      const header = req.headers.authorization ?? '';
+      const signedIn = header.startsWith('Bearer ') ? connector.verify(header.slice(7)) : null;
+      if (signedIn) return handleMcp(req, res, url, signedIn);
+      if (!authorized(req, url)) {
+        res.setHeader('www-authenticate', connector.challenge(req));
+        return send(res, 401, { error: 'unauthorized' });
+      }
     }
     const controls = parts[0] === 'tasks' && ['direct', 'stop', 'controls', 'stopped', 'worker-live'].includes(parts[2] ?? '');
     if (!authorized(req, url, controls)) return send(res, 401, { error: 'unauthorized' });
