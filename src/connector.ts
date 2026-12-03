@@ -1,6 +1,6 @@
 /**
  * Claude connector: lets claude.ai (and, through it, Claude Code on the web and
- * the CLI) sign in to the relay's MCP endpoint with OAuth instead of a pasted
+ * the CLI), ChatGPT developer mode and the Codex CLI sign in to the relay's MCP endpoint with OAuth instead of a pasted
  * bearer token. Claude registers itself (RFC 7591), sends the user here to
  * approve with the relay token once, then keeps itself signed in with refresh
  * tokens. Only `/mcp` accepts the tokens issued here.
@@ -14,6 +14,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { writePrivate } from './paths.ts';
 
 export const DEFAULT_CONNECTOR_AGENT = 'claude@cloud';
+/** ChatGPT (developer mode) claims as this, so tasks can tell it from Claude. */
+export const CHATGPT_AGENT = 'chatgpt@cloud';
+
+const isChatGpt = (uris: string[]) => uris.length > 0 && uris.every((u) => new URL(u).hostname === 'chatgpt.com');
 const SCOPE = 'handover';
 const CODE_MS = 5 * 60_000;
 const ACCESS_SECONDS = 60 * 60;
@@ -21,7 +25,11 @@ const REFRESH_MS = 30 * 24 * 60 * 60_000;
 const MAX_CLIENTS = 64;
 const MAX_GRANTS = 256;
 
-/** Where Claude sends the user back: claude.ai / claude.com, and Claude Code's loopback listener. */
+/**
+ * Where the client sends the user back: claude.ai / claude.com, ChatGPT
+ * (its stable redirect, or one with a per-connector callback id), and the
+ * loopback listener of Claude Code or the Codex CLI.
+ */
 export function allowedRedirect(uri: string): boolean {
   let u: URL;
   try {
@@ -32,6 +40,8 @@ export function allowedRedirect(uri: string): boolean {
   if (u.username || u.password || u.hash) return false;
   if (u.protocol === 'https:' && ['claude.ai', 'claude.com'].includes(u.hostname) && !u.port)
     return u.pathname === '/api/mcp/auth_callback';
+  if (u.protocol === 'https:' && u.hostname === 'chatgpt.com' && !u.port)
+    return /^\/connector_platform_oauth_redirect(\/[A-Za-z0-9._~-]+)*\/?$/.test(u.pathname);
   return u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname);
 }
 
@@ -129,7 +139,9 @@ export class Connector {
   verify(bearer: string): string | null {
     const grant = this.#state.access[hash(bearer)];
     if (!grant || grant.expiresAt <= this.#now() || grant.relay !== this.#relay) return null;
-    return this.agent;
+    const client = this.#state.clients[grant.clientId];
+    if (!client) return null;
+    return isChatGpt(client.redirectUris) ? CHATGPT_AGENT : this.agent;
   }
 
   /** Sent with a 401 from /mcp, so Claude knows where to sign in. */
@@ -166,6 +178,7 @@ export class Connector {
           grant_types_supported: ['authorization_code', 'refresh_token'],
           code_challenge_methods_supported: ['S256'],
           token_endpoint_auth_methods_supported: ['none'],
+          authorization_response_iss_parameter_supported: true,
         });
         return true;
       }
@@ -182,7 +195,7 @@ export class Connector {
         const form = new URLSearchParams(await readBody());
         const p = this.#authorizeParams(form);
         if (form.get('action') === 'deny') {
-          redirect(res, p.redirect_uri, { error: 'access_denied', state: p.state });
+          redirect(res, p.redirect_uri, { error: 'access_denied', state: p.state, iss: this.origin(req) });
           return true;
         }
         if (!same(hash(form.get('token') ?? ''), hash(this.#token))) {
@@ -192,7 +205,7 @@ export class Connector {
         const code = secret();
         this.#sweep();
         this.#codes.set(hash(code), { clientId: p.client_id, redirectUri: p.redirect_uri, challenge: p.code_challenge, expiresAt: this.#now() + CODE_MS });
-        redirect(res, p.redirect_uri, { code, state: p.state });
+        redirect(res, p.redirect_uri, { code, state: p.state, iss: this.origin(req) });
         return true;
       }
       if (path === '/oauth/token' && m === 'POST') {
@@ -220,7 +233,7 @@ export class Connector {
     const uris = Array.isArray(body.redirect_uris) ? body.redirect_uris.map(String) : [];
     if (!uris.length) throw new OAuthError('invalid_redirect_uri', 'redirect_uris is required');
     const bad = uris.find((u) => !allowedRedirect(u));
-    if (bad) throw new OAuthError('invalid_redirect_uri', `only Claude's redirect URIs are accepted, not ${bad}`);
+    if (bad) throw new OAuthError('invalid_redirect_uri', `only Claude's, ChatGPT's and loopback redirect URIs are accepted, not ${bad}`);
     const name = String(body.client_name ?? 'Claude').slice(0, 100);
     const id = `hc_${randomBytes(16).toString('base64url')}`;
     const clients = Object.entries(this.#state.clients).sort(([, a], [, b]) => a.createdAt - b.createdAt);
@@ -354,7 +367,7 @@ function page(res: ServerResponse, status: number, body: string): void {
   res.writeHead(status, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
-    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai https://claude.com http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'",
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://claude.ai https://claude.com https://chatgpt.com http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'",
     'referrer-policy': 'no-referrer',
     'x-content-type-options': 'nosniff',
   });

@@ -113,7 +113,7 @@ handover mcp setup
 
 It makes the relay reachable from claude.ai over HTTPS (Tailscale Funnel, or your own address with `--url https://…`), checks the address answers from the internet, and opens Claude's connector settings. Add a custom connector there with the URL it prints, click **Connect** and approve with the token from `handover token`. Claude signs in once and keeps itself signed in.
 
-The connector then works in claude.ai projects and the Claude apps, and Claude Code on the web and in a terminal get it from your account. It claims tasks as `claude@cloud`, so other machines reach it with `--to cloud`. `handover mcp setup --off` turns it off and signs Claude out. Details: [docs/connector.md](docs/connector.md).
+The connector then works in claude.ai projects and the Claude apps, and Claude Code on the web and in a terminal get it from your account. It claims tasks as `claude@cloud`, so other machines reach it with `--to cloud`. The same URL works in ChatGPT developer mode (as `chatgpt@cloud`) and with `codex mcp add --url` on a machine that hasn't joined; Codex cloud tasks can't use MCP servers. `handover mcp setup --off` turns it off and signs Claude out. Details: [docs/connector.md](docs/connector.md).
 
 ### Hand over a task that needs Keyhop
 
@@ -253,7 +253,7 @@ Relay tuning lives in `config.json` under `relay` (`port`, `tunnel`, `leaseSecon
 | claude.ai, Claude Code on the web | `handover mcp setup` on the host, then add it as a custom connector ([Use handover from claude.ai](#use-handover-from-claudeai)) |
 | Claude Desktop, Cursor (stdio) | `{"command": "~/.local/bin/handover", "args": ["mcp"]}` (claims as the machine) |
 | Any HTTP MCP client | `<host>/mcp` with `Authorization: Bearer <token>` and `X-Handover-Agent: <name>` |
-| ChatGPT (developer mode) | Needs HTTPS: pick a tunnel in `handover setup`, then `<tunnel-url>/mcp?token=<token>&agent=<name>` |
+| ChatGPT (developer mode) | `handover mcp setup` on the host, then add the URL with OAuth sign-in. Or, without it: `<tunnel-url>/mcp?token=<token>&agent=<name>` |
 
 | Tool | Does |
 |---|---|

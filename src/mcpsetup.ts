@@ -163,7 +163,12 @@ Add it to Claude once. It then works in claude.ai projects, the Claude apps, and
   2. Name: Handover    URL: ${mcpUrl}
      If Claude asks how to register, choose “Register automatically”.
   3. Click Connect, paste the token from handover token, and approve.
-Claude stays signed in from then on. Undo: handover mcp setup --off`);
+Claude stays signed in from then on.
+
+The same URL works for:
+  • ChatGPT (developer mode): add it as an app with OAuth sign-in. It claims as chatgpt@cloud (--to chatgpt).
+  • Codex CLI on a machine that hasn't joined: codex mcp add handover --url ${mcpUrl}, then codex mcp login handover.
+Undo: handover mcp setup --off`);
 
   if (o.open ?? process.stdout.isTTY) openPage(CONNECTORS_PAGE);
   return 0;

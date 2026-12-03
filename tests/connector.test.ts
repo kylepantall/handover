@@ -36,7 +36,7 @@ const form = (body: Record<string, string>) => ({
 });
 
 /** Claude's side of the flow: discover, register, approve with the relay token, exchange the code. */
-async function signIn(base: string, relayToken = token) {
+async function signIn(base: string, relayToken = token, callback = CALLBACK) {
   const challenge = await fetch(base + '/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   expect(challenge.status).toBe(401);
   const metadataUrl = /resource_metadata="([^"]+)"/.exec(challenge.headers.get('www-authenticate') ?? '')![1]!;
@@ -48,7 +48,7 @@ async function signIn(base: string, relayToken = token) {
   const reg = await fetch(as.registration_endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ client_name: 'Claude', redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }),
+    body: JSON.stringify({ client_name: 'Claude', redirect_uris: [callback], token_endpoint_auth_method: 'none' }),
   });
   expect(reg.status).toBe(201);
   const { client_id } = (await reg.json()) as { client_id: string };
@@ -57,7 +57,7 @@ async function signIn(base: string, relayToken = token) {
   const params = {
     response_type: 'code',
     client_id,
-    redirect_uri: CALLBACK,
+    redirect_uri: callback,
     state: 'st4te',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
@@ -74,22 +74,23 @@ async function signIn(base: string, relayToken = token) {
   const ok = await fetch(as.authorization_endpoint, form({ ...params, token: relayToken, action: 'approve' }));
   expect(ok.status).toBe(302);
   const back = new URL(ok.headers.get('location')!);
-  expect(back.origin + back.pathname).toBe(CALLBACK);
+  expect(back.origin + back.pathname).toBe(callback);
   expect(back.searchParams.get('state')).toBe('st4te');
+  expect(back.searchParams.get('iss')).toBe(as.issuer);
   const code = back.searchParams.get('code')!;
 
-  const exchange = { grant_type: 'authorization_code', code, client_id, redirect_uri: CALLBACK };
+  const exchange = { grant_type: 'authorization_code', code, client_id, redirect_uri: callback };
   expect((await fetch(as.token_endpoint, form({ ...exchange, code_verifier: randomBytes(32).toString('base64url') }))).status).toBe(400);
   // The failed attempt used the code up.
   expect((await fetch(as.token_endpoint, form({ ...exchange, code_verifier: verifier }))).status).toBe(400);
   return { as, client_id, params, verifier };
 }
 
-async function fullSignIn(base: string) {
-  const { as, client_id, params, verifier } = await signIn(base);
+async function fullSignIn(base: string, callback = CALLBACK) {
+  const { as, client_id, params, verifier } = await signIn(base, token, callback);
   const ok = await fetch(as.authorization_endpoint, form({ ...params, token, action: 'approve' }));
   const code = new URL(ok.headers.get('location')!).searchParams.get('code')!;
-  const res = await fetch(as.token_endpoint, form({ grant_type: 'authorization_code', code, client_id, redirect_uri: CALLBACK, code_verifier: verifier }));
+  const res = await fetch(as.token_endpoint, form({ grant_type: 'authorization_code', code, client_id, redirect_uri: callback, code_verifier: verifier }));
   expect(res.status).toBe(200);
   return { as, client_id, tokens: (await res.json()) as { access_token: string; refresh_token: string; expires_in: number } };
 }
@@ -146,8 +147,23 @@ test('sign-ins survive a relay restart, and end when the relay token changes', a
   expect(new Connector({ token: 'a-new-relay-token', file }).verify(tokens.access_token)).toBeNull();
 });
 
-test('only Claude’s redirect addresses are accepted', async () => {
+test('ChatGPT signs in the same way and claims as chatgpt@cloud', async () => {
+  const connector = new Connector({ token });
+  const app = await relay(connector);
+  try {
+    const { tokens } = await fullSignIn(app.base, 'https://chatgpt.com/connector_platform_oauth_redirect');
+    expect(connector.verify(tokens.access_token)).toBe('chatgpt@cloud');
+  } finally {
+    app.close();
+  }
+});
+
+test('only Claude’s, ChatGPT’s and loopback redirect addresses are accepted', async () => {
   expect(allowedRedirect(CALLBACK)).toBe(true);
+  expect(allowedRedirect('https://chatgpt.com/connector_platform_oauth_redirect')).toBe(true);
+  expect(allowedRedirect('https://chatgpt.com/connector_platform_oauth_redirect/cb_123')).toBe(true);
+  expect(allowedRedirect('https://chatgpt.com/elsewhere')).toBe(false);
+  expect(allowedRedirect('http://127.0.0.1:51234/callback')).toBe(true);
   expect(allowedRedirect('https://claude.com/api/mcp/auth_callback')).toBe(true);
   expect(allowedRedirect('http://localhost:3118/callback')).toBe(true);
   expect(allowedRedirect('https://evil.example/api/mcp/auth_callback')).toBe(false);
