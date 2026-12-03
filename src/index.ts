@@ -12,6 +12,7 @@ import { installService, serviceState, uninstallService } from './service.ts';
 import { isRelayUrl, runAgents, runAuto, runHost, runJoin, runSetup, type AgentOptions } from './setup.ts';
 import { runListen, runTest } from './test.ts';
 import { runMcpSetup } from './mcpsetup.ts';
+import { runStatus } from './status.ts';
 import { AGENT_KINDS, TUNNELS, type AgentKind, type Tunnel } from './types.ts';
 import { runUpdate } from './update.ts';
 import { updateNotice } from './updatecheck.ts';
@@ -35,6 +36,8 @@ Usage: handover <command>
                                 permission prompts or sandbox) / default-access. Example:
                                 handover agents all on, handover agents codex full-access
   auto [claude|codex|both|off]  Older form: auto-pickup with exactly these agents [--full-access]
+  status [--json]               This machine: host or client, the relay it uses and whether it answers,
+                                the claude.ai connector, login service, auto-pickup, tasks and machines
   test [--timeout SEC] [--json] Check this machine reaches the host, then a round robin: every online
                                 machine pings every other. Exits 1 if any link fails
   listen                        Answer test pings on a machine without Claude Code open
@@ -94,6 +97,7 @@ const OPTIONS: Record<string, ParseArgsConfig['options']> = {
   link: { json: b },
   join: { agent: s, ...AGENT_FLAGS },
   test: { timeout: s, json: b },
+  status: { json: b },
   doctor: { json: b },
   update: { check: b, force: b, ref: s },
 };
@@ -188,6 +192,8 @@ async function main(argv: string[]): Promise<number | null> {
       const choice = positionals.length ? positionals.join(',') : undefined;
       return runAuto(p, { auto: autoArg(choice, 'handover auto'), fullAccess: o['full-access'] ? true : undefined });
     }
+    case 'status':
+      return runStatus(p, { json: o.json === true });
     case 'test':
       return runTest(p, { json: o.json === true, timeoutSeconds: num(o.timeout, 'timeout') });
     case 'listen':
