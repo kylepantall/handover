@@ -155,6 +155,7 @@ If an agent can't finish, it answers `FAILED: …`, and the task is marked faile
 | `handover host` | Make this machine the host; prints the join commands |
 | `handover join [HOST_URL]` | Join a host (asks for the token). The URL is only needed if the host is on another network |
 | `handover agents [WHO SETTING…]` | List agents, or change them: `all on`, `codex off`, `codex full-access`, `all default-access` |
+| `handover status` | This machine: host or client, the relay and whether it answers, the claude.ai connector, tasks and machines |
 | `handover test` | Check every machine reaches every other. Exits 1 if any link fails |
 | `handover doctor` | Check the host, the login service, Claude Code, Codex and auto-pickup |
 | `handover wait --objective "…"` | Create a task and block until it's done |
