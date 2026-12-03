@@ -122,7 +122,8 @@ jobs:
           $pw | & $exe service install --password-stdin
           if ($LASTEXITCODE -ne 0) { throw 'startup task install failed' }
           $xml = (& schtasks /Query /TN handover-relay /XML) -join "`n"
-          if ($xml -notmatch '<BootTrigger' -or $xml -notmatch '<LogonType>Password</LogonType>' -or $xml -notmatch 'LeastPrivilege') { Write-Host $xml; throw 'not a startup task' }
+          if ($xml -notmatch '<BootTrigger' -or $xml -notmatch '<LogonType>Password</LogonType>' -or $xml -match 'HighestAvailable') { Write-Host $xml; throw 'not a startup task' }
+          # Task Scheduler drops the default RunLevel (LeastPrivilege) from its export, so check for the elevated one.
           Start-Sleep -Seconds 3
           if ((& $exe service status) -ne 'running') { & $exe service log; throw 'the startup task is not running the relay' }
           # A restart, or an install with no password to give, keeps it a startup task.
