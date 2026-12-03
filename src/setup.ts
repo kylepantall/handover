@@ -21,7 +21,7 @@ import { formatChecks, runChecks } from './doctor.ts';
 import { formatLink, linkInfo } from './link.ts';
 import type { Paths } from './paths.ts';
 import { generateToken } from './server.ts';
-import { installService, serviceByDefault, serviceIsOurs, serviceState, serviceSupported, uninstallService } from './service.ts';
+import { installService, windowsPasswordPrompt, serviceByDefault, serviceIsOurs, serviceState, serviceSupported, uninstallService } from './service.ts';
 import { agentAddress, validateAgent } from './store.ts';
 import { AGENT_KINDS, TUNNELS, type AgentKind, type AgentSettings, type Config, type Tunnel } from './types.ts';
 
@@ -144,7 +144,7 @@ async function clientService(existing: Config, config: Config, o: AgentOptions, 
   const kept = roleOf(existing) === 'client' && ours;
   if (auto && serviceSupported() && (o.service ?? (serviceByDefault() || kept))) {
     try {
-      await installService();
+      if ((await installService({ password: windowsPasswordPrompt() })) === 'startup') say('Auto-pickup starts with Windows, before anyone signs in');
       return true;
     } catch (err) {
       say(`Could not install the login service (${(err as Error).message})`);
@@ -275,9 +275,10 @@ export async function becomeHost(p: Paths, o: HostOptions, say: Say): Promise<Co
     say('A login service from another handover install exists; left alone');
   } else if (o.service ?? serviceByDefault()) {
     try {
-      await installService();
+      const start = await installService({ password: o.ask ? windowsPasswordPrompt() : undefined });
       atLogin = true;
-      say((await waitForRelay(config.url!, config.token!)) ? 'Relay running; it starts at login' : 'Relay service installed but not answering yet (handover doctor)');
+      const when = start === 'startup' ? 'with Windows, before anyone signs in' : 'at login';
+      say((await waitForRelay(config.url!, config.token!)) ? `Relay running; it starts ${when}` : 'Relay service installed but not answering yet (handover doctor)');
     } catch (err) {
       // Not fatal: the relay also runs inside handover's MCP server, wait and worker.
       say(`Could not install the login service (${(err as Error).message}); the relay runs while Claude Code, Codex or a handover command is open`);

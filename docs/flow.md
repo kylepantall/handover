@@ -9,7 +9,7 @@ One machine is the **host**: it runs the relay that holds the queue. Every other
 | Command | `handover host` | `handover join [HOST_URL]` |
 | Installer | `--host` / `-Host` | `--join [URL]` / `-Join [-Url URL]` |
 | Setup menu | "Host: other machines join this one" | "Join a host" |
-| Runs the relay | Yes: login service by default on macOS/Linux; on Windows inside handover's MCP server / `wait` / `worker` (service opt-in) | Never. Joining removes a relay service this install had set up |
+| Runs the relay | Yes: login service by default on macOS/Linux; on Windows inside handover's MCP server / `wait` / `worker` (service opt-in: at login, or at startup when installed as administrator) | Never. Joining removes a relay service this install had set up |
 | Asks for | Nothing required (agent name; port and tunnel in the menu) | The **token** (hidden prompt or `HANDOVER_TOKEN`; never a command-line argument) |
 | Finds the other side | Announces itself on the LAN (`_handover._tcp`, role `host`, one-way network id from the token) | Finds the host by mDNS: no URL. Asks for a URL only if none is found (other network, blocked multicast) |
 | Prints | Token + join commands for macOS/Linux and Windows | "Joined <host> at <url>" |
@@ -41,7 +41,7 @@ One machine is the **host**: it runs the relay that holds the queue. Every other
 |---|---|
 | Runs | Claude Code with streaming JSON or the Codex app server over stdio, in `<config>/work/<id>`. The worker sends the briefing and dashboard messages through the agent's protocol. Default Codex access uses workspace-write with network disabled. |
 | Permissions | Per agent (`agents` in config.json). Default: Claude Code's own settings, Codex writes only in the task folder; both may use handover's tools. Full access adds `--dangerously-skip-permissions` / `--dangerously-bypass-approvals-and-sandbox`, and doctor warns |
-| Where | The login service (`serve`) on macOS/Linux, on both roles. On Windows (no service by default) inside handover's MCP server while Claude Code or Codex is open. One worker per agent per machine (`worker-claude.lock`, `worker-codex.lock` hold its pid); other processes check every 30 s and take over when it exits. Never inside an agent the worker started |
+| Where | The login service (`serve`) on macOS/Linux, on both roles. On Windows (no service by default) inside handover's MCP server while Claude Code or Codex is open, or the opt-in task (at login, or from startup when an administrator installed it with the password). One worker per agent per machine (`worker-claude.lock`, `worker-codex.lock` hold its pid); other processes check every 30 s and take over when it exits. Never inside an agent the worker started |
 | Result | The agent calls `handover_complete`; if it doesn't, its stdout is the output: success on exit 0, unless it starts with `FAILED:` |
 | Change it | `handover agents WHO on\|off\|full-access\|default-access` (WHO: claude, codex, all; `handover auto` is the older form). On a client it installs or removes the login service; on a host it restarts a running one |
 

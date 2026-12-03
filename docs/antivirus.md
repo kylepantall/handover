@@ -6,7 +6,7 @@ handover.exe is a Bun-compiled, (by default) unsigned executable that opens a ne
 
 | v0.5.0 did | Now |
 |---|---|
-| Created a **hidden** logon task running `conhost --headless handover.exe serve` during setup | No logon task by default on Windows. The relay runs inside handover's MCP server (started by Claude Code), `wait` or `worker`. `handover service install` is opt-in and creates a visible task |
+| Created a **hidden** logon task running `conhost --headless handover.exe serve` during setup | No logon task by default on Windows. The relay runs inside handover's MCP server (started by Claude Code), `wait` or `worker`. `handover service install` is opt-in and creates a visible task (a startup task only when you run it as administrator and give your password) |
 | Passed the secret as `--token` on handover.exe's command line | The secret travels in `HANDOVER_TOKEN`; it never appears in a command line |
 | Unsigned exe | Release workflow signs it when Azure Artifact Signing is configured ([signing.md](signing.md)) |
 

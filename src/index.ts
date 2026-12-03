@@ -7,8 +7,8 @@ import { runDoctor } from './doctor.ts';
 import { formatLink, linkInfo } from './link.ts';
 import { ADAPTERS, parseAgentKind, parseAgentKinds } from './agents.ts';
 import { removeHook } from './claude.ts';
-import { paths } from './paths.ts';
-import { installService, serviceState, uninstallService } from './service.ts';
+import { isWindows, paths } from './paths.ts';
+import { installService, isElevated, passwordFromStdin, serviceState, uninstallService, windowsPasswordPrompt } from './service.ts';
 import { isRelayUrl, runAgents, runAuto, runHost, runJoin, runSetup, type AgentOptions } from './setup.ts';
 import { runListen, runTest } from './test.ts';
 import { runMcpSetup } from './mcpsetup.ts';
@@ -61,7 +61,9 @@ Usage: handover <command>
         [--max-attempts N] [--retention HOURS] [--log FILE] [--home DIR]
   service install|uninstall|restart|status|log
                                 Run handover at login (launchd, systemd --user, or Task Scheduler): the
-                                relay on a host, auto-pickup on either
+                                relay on a host, auto-pickup on either. Windows, as administrator: asks
+                                your password and starts it with the PC, before anyone signs in
+                                [--password-stdin]
   link [--json]                 Host: print the token and join commands (macOS/Linux and Windows)
   token                         Print this machine's token
   doctor [--json]               Check role, relay or host, service, agents and auto-pickup
@@ -100,6 +102,7 @@ const OPTIONS: Record<string, ParseArgsConfig['options']> = {
   status: { json: b },
   doctor: { json: b },
   update: { check: b, force: b, ref: s },
+  service: { 'password-stdin': b },
 };
 
 const num = (v: unknown, name: string): number | undefined => {
@@ -280,8 +283,17 @@ async function main(argv: string[]): Promise<number | null> {
         const config = await loadConfig(p);
         // A client's service only does auto-pickup: without it, it would exit and restart forever.
         if (roleOf(config) === 'client' && !config.auto) throw new Error('nothing to run at login on a client: turn on auto-pickup first (handover auto claude|codex)');
-        await installService();
-        console.log(roleOf(config) === 'client' ? 'Auto-pickup service started; it runs at login.' : 'Relay service started; it runs at login.');
+        const fresh = action === 'install';
+        // --password-stdin: for scripts. In a terminal, an administrator install asks for it.
+        const password = !fresh ? undefined : o['password-stdin'] ? passwordFromStdin : windowsPasswordPrompt();
+        const start = await installService({ fresh, password });
+        const what = roleOf(config) === 'client' ? 'Auto-pickup service' : 'Relay service';
+        if (start === 'startup') console.log(`${what} started; it runs when Windows starts, before anyone signs in.`);
+        else {
+          console.log(`${what} started; it runs at login.`);
+          if (fresh && isWindows && !(await isElevated()))
+            console.log('To start it with Windows instead, before you sign in, run handover service install from an administrator terminal.');
+        }
       } else if (action === 'uninstall') {
         await uninstallService();
         console.log('Login service removed.');

@@ -114,15 +114,33 @@ jobs:
           if ((& $exe service status) -ne 'running') { & $exe service log; throw 'relay task is not running' }
           $xml = (& schtasks /Query /TN handover-relay /XML) -join "`n"
           if ($xml -match 'conhost|<Hidden>true') { throw 'logon task must not be hidden' }
-          # Full removal, leaving a logon task in place for uninstall.ps1 to find.
+          # As administrator with the password: a startup task (boot trigger, password logon, not elevated).
+          # 14 characters at most, or net user stops to ask about pre-Windows 2000 compatibility.
+          $pw = 'Ho1!' + [guid]::NewGuid().ToString('N').Substring(0, 10)
+          net user $env:USERNAME $pw | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'could not set a password for the startup task test' }
+          $pw | & $exe service install --password-stdin
+          if ($LASTEXITCODE -ne 0) { throw 'startup task install failed' }
+          $xml = (& schtasks /Query /TN handover-relay /XML) -join "`n"
+          if ($xml -notmatch '<BootTrigger' -or $xml -notmatch '<LogonType>Password</LogonType>' -or $xml -notmatch 'LeastPrivilege') { Write-Host $xml; throw 'not a startup task' }
+          Start-Sleep -Seconds 3
+          if ((& $exe service status) -ne 'running') { & $exe service log; throw 'the startup task is not running the relay' }
+          # A restart, or an install with no password to give, keeps it a startup task.
+          & $exe service restart
           & $exe service install
+          if (((& schtasks /Query /TN handover-relay /XML) -join "`n") -notmatch '<BootTrigger') { throw 'a restart replaced the startup task' }
+          Start-Sleep -Seconds 3
+          $status = (& $exe status) -join "`n"
+          Write-Host $status
+          if ($status -notmatch 'before sign-in') { throw 'handover status does not say the relay starts with Windows' }
+          # Full removal, leaving the startup task in place for uninstall.ps1 to find.
           $env:HANDOVER_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'handover-install'
           # Write-Host goes to the information stream (6), not the pipeline.
           $out = & ./scripts/uninstall.ps1 6>&1 | Out-String
           Write-Host $out
           if ($out -match '\[FAIL\]') { throw 'uninstall.ps1 reported failures' }
           cmd /c "schtasks /Query /TN handover-relay >nul 2>&1"
-          if ($LASTEXITCODE -eq 0) { throw 'uninstall.ps1 left the logon task' }
+          if ($LASTEXITCODE -eq 0) { throw 'uninstall.ps1 left the startup task' }
           foreach ($p in $env:HANDOVER_INSTALL_DIR, $env:HANDOVER_HOME) { if (Test-Path $p) { throw "left behind: $p" } }
           # The last schtasks query above exits 1 (task gone, as expected); don't let it fail the step.
           exit 0

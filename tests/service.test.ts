@@ -66,3 +66,33 @@ test.skipIf(process.platform !== 'win32')('on Windows the logon task user is thi
   const { windowsUserId } = await import('../src/service.ts');
   expect(await windowsUserId()).toMatch(/^S-1-5-/);
 });
+
+test('an administrator’s startup task starts at boot, logs on with the password, and lets the user run it', async () => {
+  const { taskStart, isLegacyTaskXml } = await import('../src/service.ts');
+  const account = { sid: 'S-1-5-21-1-2-3-1001', name: 'KYLES_PC\\kylep' };
+  const xml = taskXml(account, 'startup');
+  expect(xml).toContain('<BootTrigger>');
+  expect(xml).not.toContain('<LogonTrigger>');
+  expect(xml).toContain('<UserId>KYLES_PC\\kylep</UserId>');
+  expect(xml).toContain('<LogonType>Password</LogonType>');
+  // Never elevated, even though an administrator registered it.
+  expect(xml).toContain('<RunLevel>LeastPrivilege</RunLevel>');
+  // The user can read and run it from a normal terminal (status, restart).
+  expect(xml).toContain(`<SecurityDescriptor>D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;${account.sid})</SecurityDescriptor>`);
+  expect(xml).not.toContain('conhost');
+  expect(taskStart(xml)).toBe('startup');
+  expect(isLegacyTaskXml(xml)).toBe(false);
+  // The login task is unchanged.
+  const login = taskXml(account.sid);
+  expect(taskStart(login)).toBe('login');
+  expect(login).toContain('<LogonType>InteractiveToken</LogonType>');
+  expect(login).not.toContain('SecurityDescriptor');
+});
+
+test('whoami output gives the logon name and whether this terminal is elevated', async () => {
+  const { nameFromWhoami, elevatedFromWhoami } = await import('../src/service.ts');
+  expect(nameFromWhoami('"kyles_pc\\kylep","S-1-5-21-1-2-3-1001"\r\n')).toBe('kyles_pc\\kylep');
+  expect(nameFromWhoami('')).toBeNull();
+  expect(elevatedFromWhoami('"Mandatory Label\\High Mandatory Level","Label","S-1-16-12288",""')).toBe(true);
+  expect(elevatedFromWhoami('"Mandatory Label\\Medium Mandatory Level","Label","S-1-16-8192",""')).toBe(false);
+});
