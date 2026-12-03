@@ -125,7 +125,7 @@ Update the relay and target client before using this mode. These tasks wait for 
 
 | Setup | What happens |
 |---|---|
-| Auto-pickup on (the setup question, or `handover agents all on`) | Each task runs with Claude Code or the Codex app server in its own folder. With both, each agent has its own worker, so they run at the same time. macOS/Linux: runs at login. Windows: runs while Claude Code or Codex is open |
+| Auto-pickup on (the setup question, or `handover agents all on`) | Each task runs with Claude Code or the Codex app server in its own folder. With both, each agent has its own worker, so they run at the same time. macOS/Linux: runs at login. Windows: runs while Claude Code or Codex is open, or always with `handover service install` ([Windows](#windows-start-with-the-pc)) |
 | Auto-pickup off | Claude Code shows pending tasks when a session starts. Ask any agent to "pick up the handover", or to "watch for handovers" (`handover_watch`) |
 | Other MCP clients | See [Connect other agents](#connect-other-agents) |
 
@@ -168,7 +168,7 @@ If an agent can't finish, it answers `FAILED: …`, and the task is marked faile
 | `handover listen` | Answer test pings on a machine without an agent open |
 | `handover mcp setup [--url URL] [--off]` | Host: let claude.ai connect, signing in once with OAuth |
 | `handover unlink` | Remove handover from Claude Code and Codex |
-| `handover service install\|uninstall\|restart\|status\|log` | Run handover at login |
+| `handover service install\|uninstall\|restart\|status\|log` | Run handover at login. Windows, from an administrator terminal: from when the PC starts ([Windows](#windows-start-with-the-pc)) |
 | `handover update` | Install the latest version |
 
 `handover help` lists every flag.
@@ -209,10 +209,27 @@ No option: a menu asks host or join. Old `--peer` / `--relay` flags still work (
 | | macOS / Linux | Windows |
 |---|---|---|
 | Installs | Source + a private, checksum-verified Bun in `~/.local/share/handover`; launcher in `~/.local/bin` | `handover.exe` from the latest release (checked against `SHA256SUMS`) in `%LOCALAPPDATA%\handover\app` |
-| At login | Host relay and auto-pickup (launchd / systemd `--user`) | Nothing by default: runs while Claude Code or Codex is open. Opt in with `handover service install` |
+| At login | Host relay and auto-pickup (launchd / systemd `--user`) | Nothing by default: runs while Claude Code or Codex is open. Opt in with `handover service install`: at login, or from when the PC starts if you run it as administrator |
 | Config | `~/.config/handover` | `%APPDATA%\handover` |
 
 ⚠️ Windows: allow `handover.exe` on **private networks** when the firewall asks. If antivirus flags it, see [docs/antivirus.md](docs/antivirus.md).
+
+</details>
+
+<details>
+<summary id="windows-start-with-the-pc">Windows: start with the PC, before you sign in</summary>
+
+| You run `handover service install` from | It starts | Runs as |
+|---|---|---|
+| A normal terminal | When you sign in | You |
+| An **administrator** terminal, giving your Windows password | When the PC starts, before anyone signs in | You, without admin rights |
+
+Either way it's the `handover-relay` task in Task Scheduler. The startup one logs on with your password, like a service, so Claude Code, Codex, git and gh find your sign-ins in your user folder and Credential Manager. Windows keeps the password; handover never stores or logs it. Press Enter at the prompt to run it at login instead. Scripts: `handover service install --password-stdin`.
+
+- Changed your Windows password? Run `handover service install` as administrator again, or the task can't start.
+- Signing in with Windows Hello only (no password)? Windows can't start a task as you without one: use the login task.
+- `handover service restart`, `status` and `log` work from a normal terminal. Replacing or removing the startup task (`handover service install` / `uninstall`, `uninstall.ps1`) needs an administrator terminal.
+- `handover status` and `handover doctor` show which one you have.
 
 </details>
 

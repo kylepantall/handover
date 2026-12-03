@@ -10,7 +10,7 @@ import { connect } from './connect.ts';
 import { groupDevices } from './devices.ts';
 import type { Paths } from './paths.ts';
 import { lanAddresses } from './server.ts';
-import { serviceIsOurs, serviceState, type ServiceState } from './service.ts';
+import { serviceIsOurs, serviceStart, serviceState, type ServiceState } from './service.ts';
 import { STATUS, type Device, type Role } from './types.ts';
 import { VERSION } from './version.ts';
 
@@ -49,7 +49,11 @@ export async function statusReport(p: Paths): Promise<StatusReport> {
     machine: agentName(config),
     role,
     relay: null,
-    service: !ours ? `${SERVICE[svc]} (another handover install)` : SERVICE[svc],
+    service: !ours
+      ? `${SERVICE[svc]} (another handover install)`
+      : svc === 'running' && (await serviceStart()) === 'startup'
+        ? 'runs when Windows starts, before sign-in'
+        : SERVICE[svc],
     autoPickup: role ? autoSummary(config, atLogin) : 'off',
   };
   if (!role || !endpoint(config).token) return report;

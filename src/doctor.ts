@@ -6,7 +6,7 @@ import { probe } from './client.ts';
 import { agentName, DEFAULT_PORT, endpoint, loadConfig, roleOf } from './config.ts';
 import { hostUrl } from './connect.ts';
 import type { Paths } from './paths.ts';
-import { serviceIsOurs, serviceState } from './service.ts';
+import { serviceIsOurs, serviceStart, serviceState } from './service.ts';
 import { AGENT_KINDS, type Config } from './types.ts';
 import { compareVersions, latestVersion, resolveRef } from './update.ts';
 import { VERSION } from './version.ts';
@@ -76,7 +76,8 @@ export async function runChecks(p: Paths, { offline = false } = {}): Promise<Che
     const svc = await serviceState();
     if (svc === 'legacy')
       add('service', 'fail', 'old hidden logon task from v0.5.0 (the pattern antivirus flagged)', "handover service uninstall, or delete 'handover-relay' in Task Scheduler");
-    else if (svc === 'running') add('service', 'ok', 'relay runs at login');
+    else if (svc === 'running')
+      add('service', 'ok', (await serviceStart()) === 'startup' ? 'relay runs when Windows starts, before sign-in' : 'relay runs at login');
     else if (svc === 'stopped') add('service', 'warn', 'installed but not running', `handover service restart (log: ${p.log})`);
     else if (svc === 'not-installed')
       add('service', 'info', 'not installed: the relay runs inside handover (Claude Code’s MCP server, wait, worker) while one is open', 'handover service install');

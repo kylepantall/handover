@@ -1,5 +1,5 @@
-# Removes handover from Windows: the logon task (including the hidden one
-# v0.5.0 created), running relays, the Claude Code MCP server and SessionStart
+# Removes handover from Windows: the logon or startup task (including the
+# hidden one v0.5.0 created), running relays, the Claude Code MCP server and SessionStart
 # hook, the user PATH entry, the app and (unless -KeepConfig) the config and
 # queue. Every step reports its result; nothing fails silently.
 #
@@ -27,7 +27,7 @@ function Uninstall-Handover {
   $schtasks = Join-Path $env:SystemRoot 'System32\schtasks.exe'
   Write-Host "Removing handover ($installDir)`n"
 
-  Write-Host 'Logon task'
+  Write-Host 'Task'
   $xml = (& $schtasks /Query /TN $Task /XML 2>&1 | ForEach-Object { "$_" }) -join "`n"
   if ($LASTEXITCODE -ne 0) {
     Skip 'none installed'
@@ -37,6 +37,7 @@ function Uninstall-Handover {
     & $schtasks /End /TN $Task 2>&1 | Out-Null
     $out = (& $schtasks /Delete /TN $Task /F 2>&1 | ForEach-Object { "$_" }) -join ' '
     if ($LASTEXITCODE -eq 0) { Ok "removed '$Task'" }
+    elseif ($xml -match '<BootTrigger') { Bad "could not remove '$Task': $out (it starts with Windows, so an administrator installed it: run this from an administrator PowerShell)" }
     else { Bad "could not remove '$Task': $out (delete it in Task Scheduler; if that is refused too, check your antivirus)" }
   }
 
