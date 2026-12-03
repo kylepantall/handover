@@ -186,10 +186,20 @@ async function registerStartupTask(account: WindowsAccount, password: string): P
   });
 }
 
+/**
+ * Stops the task's relay and waits (up to 5 s) for its port to close. Done
+ * before replacing the task too: a replaced task's instance outlives /End, and
+ * the new one then only stands by, taking over up to 30 s later.
+ */
+async function stopTask(): Promise<void> {
+  await runProcess(windowsSystem('schtasks.exe'), ['/End', '/TN', TASK]); // fine if it wasn't running
+  const end = Date.now() + 5000;
+  while (Date.now() < end && (await localRelayUp())) await Bun.sleep(250);
+}
+
 async function restartTask(start: WindowsStart): Promise<void> {
-  const schtasks = windowsSystem('schtasks.exe');
-  await runProcess(schtasks, ['/End', '/TN', TASK]); // restart if it was running
-  const r = await runProcess(schtasks, ['/Run', '/TN', TASK]);
+  await stopTask();
+  const r = await runProcess(windowsSystem('schtasks.exe'), ['/Run', '/TN', TASK]);
   if (r.code === 0) return;
   const hint = start === 'startup' ? ' (an administrator installed it: try again from an administrator terminal)' : '';
   throw new Error(`schtasks /Run /TN ${TASK} failed: ${r.stderr.trim() || r.stdout.trim()}${hint}`);
@@ -342,6 +352,7 @@ async function installWindowsTask(o: InstallOptions): Promise<WindowsStart> {
   }
   if (o.password && elevated) {
     const account = await windowsAccount();
+    if (existing) await stopTask();
     let refused: string | undefined;
     for (let attempt = 1; attempt <= 3; attempt++) {
       const password = await o.password(refused);
@@ -356,6 +367,7 @@ async function installWindowsTask(o: InstallOptions): Promise<WindowsStart> {
   }
   // A startup task from another install: replacing it needs an administrator, like removing it.
   if (existing && taskStart(existing) === 'startup') await removeWindowsTask();
+  else if (existing) await stopTask();
   await withTaskFile(taskXml(await windowsUserId()), (file) => must(windowsSystem('schtasks.exe'), ['/Create', '/TN', TASK, '/XML', file, '/F']));
   await restartTask('login');
   return 'login';
