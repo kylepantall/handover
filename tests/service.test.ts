@@ -41,3 +41,28 @@ test('v0.5.0 hidden conhost tasks are recognised as legacy; the current task is 
   expect(isLegacyTaskXml('<Exec><Command>C:\\Windows\\System32\\conhost.exe</Command></Exec>')).toBe(true);
   expect(isLegacyTaskXml(taskXml())).toBe(false);
 });
+
+test('the logon task runs as the user’s SID, never WORKGROUP\\user', async () => {
+  const { sidFromWhoami } = await import('../src/service.ts');
+  expect(sidFromWhoami('"desktop-1\\kylep","S-1-5-21-1004336348-1177238915-682003330-1001"\r\n')).toBe('S-1-5-21-1004336348-1177238915-682003330-1001');
+  expect(sidFromWhoami('')).toBeNull();
+  const sid = 'S-1-5-21-1-2-3-1001';
+  expect(taskXml(sid)).toContain(`<UserId>${sid}</UserId>`);
+  const saved = { domain: process.env.USERDOMAIN, user: process.env.USERNAME };
+  process.env.USERDOMAIN = 'WORKGROUP';
+  process.env.USERNAME = 'kylep';
+  try {
+    // The fallback is the bare name, which Task Scheduler resolves on the local machine.
+    expect(taskXml()).toContain('<UserId>kylep</UserId>');
+    expect(taskXml()).not.toContain('WORKGROUP');
+  } finally {
+    for (const [k, v] of [['USERDOMAIN', saved.domain], ['USERNAME', saved.user]] as const)
+      if (v == null) delete process.env[k];
+      else process.env[k] = v;
+  }
+});
+
+test.skipIf(process.platform !== 'win32')('on Windows the logon task user is this account’s SID', async () => {
+  const { windowsUserId } = await import('../src/service.ts');
+  expect(await windowsUserId()).toMatch(/^S-1-5-/);
+});

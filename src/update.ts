@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compiled, isWindows, REPO } from './paths.ts';
 import { installWindowsRelease } from './release.ts';
-import { installService, serviceState } from './service.ts';
+import { serviceState } from './service.ts';
+import { runProcess } from './process.ts';
 import { VERSION } from './version.ts';
 
 const REF = /^[A-Za-z0-9._/-]+$/;
@@ -67,8 +68,13 @@ export async function runUpdate({ check = false, force = false, ref = 'main' }: 
     if (ref !== 'main') throw new Error('On Windows, handover updates to the latest release; --ref is not supported.');
     const wasRunning = (await serviceState()) === 'running';
     await installWindowsRelease(latest);
-    if (wasRunning) await installService(); // restarts the relay on the new exe
     console.log(`Updated to ${latest}. Restart Claude Code to load it.`);
+    if (wasRunning) {
+      // The new exe re-registers its own login task, so a fix there applies on this update.
+      const r = await runProcess(process.execPath, ['service', 'restart'], { timeoutMs: 60_000 }).catch((err: Error) => ({ code: 1, stdout: '', stderr: err.message }));
+      if (r.code !== 0)
+        console.error(`Could not restart the login service: ${(r.stderr || r.stdout).trim().replace(/^handover: /, '')}\nRun handover service install to try again.`);
+    }
     return 0;
   }
   if (!process.env.HANDOVER_LAUNCHER) throw new Error('This copy was not installed by the installer; update it with git pull.');

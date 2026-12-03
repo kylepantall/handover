@@ -59,9 +59,8 @@ const winArg = (a: string) => (/^[^\s"]+$/.test(a) ? a : `"${a.replace(/(\\*)"/g
  * set environment variables, so the data folder is passed as `--home`. No
  * battery or 72-hour limits, and it restarts if it crashes.
  */
-export function taskXml(): string {
+export function taskXml(user: string = process.env.USERNAME ?? userInfo().username): string {
   const [exe, ...args] = selfCommand('serve', '--home', paths().dir, '--log', paths().log);
-  const user = process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${process.env.USERNAME}` : (process.env.USERNAME ?? userInfo().username);
   const commandLine = args.map(winArg).join(' ');
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -79,6 +78,21 @@ export function taskXml(): string {
   <Actions Context="Author"><Exec><Command>${xml(exe!)}</Command><Arguments>${xml(commandLine)}</Arguments></Exec></Actions>
 </Task>
 `;
+}
+
+/** The SID in `whoami /user /fo csv /nh` output: "pc\kyle","S-1-5-21-…". */
+export function sidFromWhoami(out: string): string | null {
+  return /\bS-1(?:-\d+){2,}\b/.exec(out)?.[0] ?? null;
+}
+
+/**
+ * Who the logon task runs as. The SID always resolves; DOMAIN\user does not
+ * when USERDOMAIN is something like WORKGROUP, which Task Scheduler refuses
+ * with "No mapping between account names and security IDs was done".
+ */
+export async function windowsUserId(): Promise<string> {
+  const r = await runProcess(windowsSystem('whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { timeoutMs: 10_000 }).catch(() => null);
+  return (r?.code === 0 && sidFromWhoami(r.stdout)) || (process.env.USERNAME ?? userInfo().username);
 }
 
 async function localRelayUp(): Promise<boolean> {
@@ -159,7 +173,7 @@ export async function installService(): Promise<void> {
     try {
       const file = join(dir, 'task.xml');
       // schtasks reads task XML reliably only as UTF-16 with a byte-order mark.
-      await writeFile(file, Buffer.from('\ufeff' + taskXml(), 'utf16le'));
+      await writeFile(file, Buffer.from('\ufeff' + taskXml(await windowsUserId()), 'utf16le'));
       await must(schtasks, ['/Create', '/TN', TASK, '/XML', file, '/F']);
     } finally {
       await rm(dir, { recursive: true, force: true });

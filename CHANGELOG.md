@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.1
+
+- Fix: on Windows, `handover update` and `handover service install` failed with "No mapping between account names and security IDs was done" on PCs whose account domain reads `WORKGROUP`. The login task now names the account by its SID.
+- `handover update` on Windows restarts the login service with the new version, so a fix to the service applies on the update that brings it.
+
 ## 0.16.0
 
 - `handover status` shows what this machine is at a glance: host or client, the relay it uses and whether it answers, the claude.ai connector, the login service, auto-pickup, waiting and running tasks, and which machines are online. `--json` for scripts.
