@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - Use handover from claude.ai: `handover mcp setup` on the host makes the relay reachable over HTTPS and prints the connector URL to add in Claude. Claude signs in once with your relay token and stays signed in, so the connector works in claude.ai projects, the Claude apps, and Claude Code on the web. Other machines send it tasks with `--to cloud`. The same URL signs in ChatGPT developer mode (as `chatgpt@cloud`) and the Codex CLI (`codex mcp add --url`).
 
