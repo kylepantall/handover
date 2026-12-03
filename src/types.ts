@@ -233,6 +233,15 @@ export interface RelayConfig {
   maxAttempts?: number;
   retentionHours?: number;
   tunnel?: Tunnel;
+  /** Claude connector (handover mcp setup): OAuth sign-in for claude.ai on /mcp. */
+  connector?: ConnectorConfig;
+}
+
+export interface ConnectorConfig {
+  /** Public HTTPS origin claude.ai reaches, e.g. https://mac.tailnet.ts.net */
+  url: string;
+  /** Agent address the connector claims as (default claude@cloud). */
+  agent?: string;
 }
 
 /** host: runs the relay others join. client: joins a host, never runs a relay (docs/flow.md). */

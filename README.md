@@ -103,6 +103,18 @@ In Claude Code or Codex, ask **“Show running handovers”**, then **“Follow 
 
 Claude Code also receives running handover IDs in its session-start context. The relay records creation, claims, requeues, and final status automatically. Agents can post short milestones while working. The timeline keeps the latest 256 events per task until the task is cleared or expires. Earlier tasks show activity recorded after the relay upgrade. Updates appear in the chat where you ask to follow a task.
 
+## Use handover from claude.ai
+
+On the host, run:
+
+```bash
+handover mcp setup
+```
+
+It makes the relay reachable from claude.ai over HTTPS (Tailscale Funnel, or your own address with `--url https://…`), checks the address answers from the internet, and opens Claude's connector settings. Add a custom connector there with the URL it prints, click **Connect** and approve with the token from `handover token`. Claude signs in once and keeps itself signed in.
+
+The connector then works in claude.ai projects and the Claude apps, and Claude Code on the web and in a terminal get it from your account. It claims tasks as `claude@cloud`, so other machines reach it with `--to cloud`. `handover mcp setup --off` turns it off and signs Claude out. Details: [docs/connector.md](docs/connector.md).
+
 ### Hand over a task that needs Keyhop
 
 Create the task with `handover_create` using `keyhopSession: true` and address it to the machine with the vault, for example `codex@mac`. From a terminal, use `handover wait --keyhop-session --to codex@mac --objective "…"`. On the target machine, ask an open agent to claim it. The agent gets instructions to prepare one local Keyhop plan and run the secret-backed steps after one approval and one biometric check. Keep credentials and Keyhop session IDs out of the handover context and results.
@@ -153,6 +165,7 @@ If an agent can't finish, it answers `FAILED: …`, and the task is marked faile
 | `handover devices` | The paired machines: online or not, version, agents, what's running. `handover devices forget NAME` unpairs one |
 | `handover link` | Host: print the join commands and token |
 | `handover listen` | Answer test pings on a machine without an agent open |
+| `handover mcp setup [--url URL] [--off]` | Host: let claude.ai connect, signing in once with OAuth |
 | `handover unlink` | Remove handover from Claude Code and Codex |
 | `handover service install\|uninstall\|restart\|status\|log` | Run handover at login |
 | `handover update` | Install the latest version |
@@ -237,6 +250,7 @@ Relay tuning lives in `config.json` under `relay` (`port`, `tunnel`, `leaseSecon
 | Client | Connect with |
 |---|---|
 | Claude Code, Codex | Automatic during `host` / `join` |
+| claude.ai, Claude Code on the web | `handover mcp setup` on the host, then add it as a custom connector ([Use handover from claude.ai](#use-handover-from-claudeai)) |
 | Claude Desktop, Cursor (stdio) | `{"command": "~/.local/bin/handover", "args": ["mcp"]}` (claims as the machine) |
 | Any HTTP MCP client | `<host>/mcp` with `Authorization: Bearer <token>` and `X-Handover-Agent: <name>` |
 | ChatGPT (developer mode) | Needs HTTPS: pick a tunnel in `handover setup`, then `<tunnel-url>/mcp?token=<token>&agent=<name>` |

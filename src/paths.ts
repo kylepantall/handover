@@ -37,6 +37,8 @@ export interface Paths {
   config: string;
   tasks: string;
   log: string;
+  /** Claude connector clients and sign-ins. */
+  connector: string;
 }
 
 export function paths(dir = dataDir()): Paths {
@@ -45,6 +47,7 @@ export function paths(dir = dataDir()): Paths {
     config: join(dir, 'config.json'),
     tasks: join(dir, 'tasks.json'),
     log: join(dir, 'relay.log'),
+    connector: join(dir, 'connector.json'),
   };
 }
 

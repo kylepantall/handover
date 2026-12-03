@@ -14,6 +14,7 @@ import { advertise } from './discovery.ts';
 import { startResponder } from './responder.ts';
 import type { Paths } from './paths.ts';
 import { startServer } from './server.ts';
+import { Connector } from './connector.ts';
 import { Store } from './store.ts';
 import type { Config } from './types.ts';
 
@@ -46,7 +47,9 @@ export interface Hosted {
 export async function hostRelay(p: Paths, config: Config, opts: { host?: string; port?: number; token: string } & StoreOverrides): Promise<Hosted> {
   const port = opts.port ?? config.relay?.port ?? DEFAULT_PORT;
   const { store } = storeFor(p, config, opts);
-  const { server } = await startServer({ port, host: opts.host ?? config.relay?.host ?? '0.0.0.0', token: opts.token, store });
+  const c = config.relay?.connector;
+  const connector = c ? new Connector({ token: opts.token, url: c.url, agent: c.agent, file: p.connector }) : undefined;
+  const { server } = await startServer({ port, host: opts.host ?? config.relay?.host ?? '0.0.0.0', token: opts.token, store, connector });
   // Clients find the host by this announcement (docs/flow.md).
   const unadvertise = advertise({ port, agent: agentName(config), token: opts.token });
   // The host answers pings itself while its relay runs, so it always shows as online.
