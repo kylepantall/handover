@@ -14,7 +14,7 @@ export const compiled = typeof HANDOVER_COMPILED !== 'undefined' && HANDOVER_COM
 /** Root of this checkout or install. For the compiled release, the folder holding handover.exe. */
 export const appRoot = compiled ? dirname(process.execPath) : fileURLToPath(new URL('..', import.meta.url));
 
-export const REPO = process.env.HANDOVER_REPO ?? 'kylepantall/handover';
+export const REPO = process.env.HANDOVER_REPO ?? 'orimovo/handover';
 
 export const isWindows = process.platform === 'win32';
 

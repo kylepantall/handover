@@ -16,7 +16,7 @@ Submit at [bitdefender.com/submit](https://www.bitdefender.com/submit/) (the [bu
 
 | Field | Value (v0.5.0) |
 |---|---|
-| File | `handover.exe` from [handover-windows-x64.zip](https://github.com/kylepantall/handover/releases/download/v0.5.0/handover-windows-x64.zip) |
+| File | `handover.exe` from [handover-windows-x64.zip](https://github.com/orimovo/handover/releases/download/v0.5.0/handover-windows-x64.zip) |
 | SHA-256 (exe) | `360ef891a687fe042cff88f1c78341c6cb2437e0466befb409227476da09541e` |
 | SHA-256 (zip) | `c60f67e4d85893f3172488df9b6bf1b19c1dcd570359d246391021d913e92165` |
 | Detection | Advanced Threat Defense, "Malware", on `handover.exe setup --peer` |
@@ -26,4 +26,4 @@ The exe is about 97 MB, over the form's 25 MB limit: give the release URL above 
 
 Suggested reason:
 
-> handover is an open-source (MIT) CLI and MCP server that passes tasks between AI coding agents on a local network: https://github.com/kylepantall/handover. The binary is built by GitHub Actions from public source with `bun build --compile` and published with a SHA256SUMS file. The flagged run was its first-time setup, which created a Task Scheduler logon task for its local relay. Later versions no longer create that task by default.
+> handover is an open-source (MIT) CLI and MCP server that passes tasks between AI coding agents on a local network: https://github.com/orimovo/handover. The binary is built by GitHub Actions from public source with `bun build --compile` and published with a SHA256SUMS file. The flagged run was its first-time setup, which created a Task Scheduler logon task for its local relay. Later versions no longer create that task by default.

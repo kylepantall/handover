@@ -1,6 +1,6 @@
 # handover
 
-[![CI](https://github.com/kylepantall/handover/actions/workflows/ci.yml/badge.svg)](https://github.com/kylepantall/handover/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-716e65)](LICENSE)
+[![CI](https://github.com/orimovo/handover/actions/workflows/ci.yml/badge.svg)](https://github.com/orimovo/handover/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-716e65)](LICENSE)
 
 Hand a task to an AI agent on another machine and get the result back. Works with Claude Code, Codex and any MCP client.
 
@@ -16,8 +16,8 @@ Hand a task to an AI agent on another machine and get the result back. Works wit
 
 | OS | Command |
 |---|---|
-| macOS / Linux | `curl -fsSL https://raw.githubusercontent.com/kylepantall/handover/main/scripts/install.sh \| bash -s -- --host` |
-| Windows (PowerShell) | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/kylepantall/handover/main/scripts/install.ps1))) -Host` |
+| macOS / Linux | `curl -fsSL https://raw.githubusercontent.com/orimovo/handover/main/scripts/install.sh \| bash -s -- --host` |
+| Windows (PowerShell) | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/orimovo/handover/main/scripts/install.ps1))) -Host` |
 
 It prints a **join command** that contains the token. Show it again any time with `handover link`.
 
@@ -55,7 +55,7 @@ It blocks until an agent finishes, then prints the output and saves any files to
 Paste this into Claude Code or Codex on each machine:
 
 ```text
-Set up Handover on this machine: https://github.com/kylepantall/handover
+Set up Handover on this machine: https://github.com/orimovo/handover
 1. Ask me two things: is this machine the host, or does it join an existing host? And should it
    take handovers automatically with Claude Code, Codex, both, or not at all?
 2. Install it with the README's Quick start command for this OS, adding --no-setup (Windows: -NoSetup).
@@ -177,8 +177,8 @@ If an agent can't finish, it answers `FAILED: …`, and the task is marked faile
 
 | OS | Command |
 |---|---|
-| macOS / Linux | `curl -fsSL https://raw.githubusercontent.com/kylepantall/handover/main/scripts/uninstall.sh \| bash` |
-| Windows (PowerShell) | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/kylepantall/handover/main/scripts/uninstall.ps1)))` |
+| macOS / Linux | `curl -fsSL https://raw.githubusercontent.com/orimovo/handover/main/scripts/uninstall.sh \| bash` |
+| Windows (PowerShell) | `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/orimovo/handover/main/scripts/uninstall.ps1)))` |
 
 Removes the login service, the Claude Code and Codex entries, the app, and your config and queue. Keep the config: add `-s -- --keep-config` (macOS/Linux) or `-KeepConfig` (Windows).
 

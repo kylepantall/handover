@@ -3,7 +3,7 @@
 # hook, the user PATH entry, the app and (unless -KeepConfig) the config and
 # queue. Every step reports its result; nothing fails silently.
 #
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/kylepantall/handover/main/scripts/uninstall.ps1)))
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/orimovo/handover/main/scripts/uninstall.ps1)))
 [CmdletBinding()]
 param([switch]$KeepConfig, [switch]$Help)
 $ErrorActionPreference = 'Continue'
