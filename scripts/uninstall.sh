@@ -5,7 +5,7 @@ set -uo pipefail
 # the Claude Code MCP server and SessionStart hook, the app, the launcher and
 # (unless --keep-config) the config and queue.
 #
-#   curl -fsSL https://raw.githubusercontent.com/kylepantall/handover/main/scripts/uninstall.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/orimovo/handover/main/scripts/uninstall.sh | bash
 #
 # Only removes what belongs to this install (paths under HANDOVER_INSTALL_DIR /
 # HANDOVER_BIN_DIR), so another copy of handover is left alone.

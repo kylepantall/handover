@@ -2,8 +2,8 @@
 # against the release's SHA256SUMS, into %LOCALAPPDATA%\handover\app (added to
 # your user PATH). Then sets it up as the host or as a client (docs/flow.md).
 #
-#   Host:   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/kylepantall/handover/main/scripts/install.ps1))) -Host
-#   Client: $env:HANDOVER_TOKEN='<token>'; & ([scriptblock]::Create((irm https://raw.githubusercontent.com/kylepantall/handover/main/scripts/install.ps1))) -Join
+#   Host:   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/orimovo/handover/main/scripts/install.ps1))) -Host
+#   Client: $env:HANDOVER_TOKEN='<token>'; & ([scriptblock]::Create((irm https://raw.githubusercontent.com/orimovo/handover/main/scripts/install.ps1))) -Join
 #
 # HANDOVER_RELEASE_DIR installs from a folder holding the zip and SHA256SUMS
 # (used by CI) instead of downloading.
@@ -36,7 +36,7 @@ function Write-Step([string]$Text) { Write-Host "`n==> $Text" }
 function Write-Info([string]$Text) { Write-Host "    $Text" }
 
 function Install-Handover {
-  $repo = if ($env:HANDOVER_REPO) { $env:HANDOVER_REPO } else { 'kylepantall/handover' }
+  $repo = if ($env:HANDOVER_REPO) { $env:HANDOVER_REPO } else { 'orimovo/handover' }
   if ($Help) {
     Write-Host 'Usage: install.ps1 [-Host | -Join [-Url URL]] [-Agent NAME] [-Auto claude|codex|both|off] [-FullAccess] [-NoClaude] [-NoCodex] [-NoSetup] [-Version x.y.z]'
     Write-Host "Installs a $repo release (default latest) under %LOCALAPPDATA%\handover\app and adds it to your user PATH."

@@ -5,7 +5,7 @@ The release workflow signs `handover.exe` with [Azure Artifact Signing](https://
 ## One-time setup (needs an Azure subscription)
 
 1. In Azure, create an **Artifact Signing account** and a **certificate profile** (Public Trust). Check eligibility first: identity validation is required.
-2. Create an app registration with a **federated credential** for this repo (GitHub Actions, entity: tag, or `repo:kylepantall/handover:ref:refs/tags/*`).
+2. Create an app registration with a **federated credential** for this repo (GitHub Actions, entity: tag, or `repo:orimovo/handover:ref:refs/tags/*`).
 3. Give that app the **Artifact Signing Certificate Profile Signer** role on the signing account.
 4. In GitHub → Settings → Secrets and variables → Actions:
 

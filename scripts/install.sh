@@ -4,7 +4,7 @@ set -euo pipefail
 # Installs handover from GitHub on macOS or Linux: a private Bun if needed, the
 # app, and a launcher in ~/.local/bin. Then runs "handover setup".
 # HANDOVER_SOURCE_DIR installs from a local checkout instead of downloading.
-HANDOVER_REPO="${HANDOVER_REPO:-kylepantall/handover}"
+HANDOVER_REPO="${HANDOVER_REPO:-orimovo/handover}"
 BUN_VERSION=1.4.3
 
 step() { printf '\n==> %s\n' "$*"; }
